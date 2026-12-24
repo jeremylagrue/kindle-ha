@@ -64,6 +64,21 @@ impl Fonts {
     pub fn width(&mut self, w: Weight, size: f32, text: &str) -> i32 {
         text.chars().map(|c| self.glyph(w, c, size).0.advance_width).sum::<f32>().round() as i32
     }
+
+    /// The text, shortened with "…" to fit `max` pixels.
+    pub fn fit(&mut self, w: Weight, size: f32, text: &str, max: i32) -> String {
+        if self.width(w, size, text) <= max {
+            return text.to_string();
+        }
+        let mut chars: Vec<char> = text.chars().collect();
+        while chars.pop().is_some() {
+            let t = format!("{}…", chars.iter().collect::<String>().trim_end());
+            if self.width(w, size, &t) <= max {
+                return t;
+            }
+        }
+        String::new()
+    }
 }
 
 pub struct Canvas {

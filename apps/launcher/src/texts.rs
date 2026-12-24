@@ -29,9 +29,19 @@ const FR: Texts = Texts {
                    home|Maison|Chauffage, lumières · en paysage|house",
 };
 
+const LT: Texts = Texts {
+    title: "Kindle",
+    subtitle: "Ką norite daryti?",
+    footer: "versija {build} · Pradžia: grįžti į Kindle",
+    default_apps: "music|Muzika|Albumai, kolonėlės, klausyti čia|note\n\
+                   intercom|Interkomas|Jūsų balsas kolonėlėje|mic\n\
+                   home|Namai|Šildymas, šviesa · gulsčias|house",
+};
+
 pub fn texts(lang: Lang) -> &'static Texts {
     match lang {
         Lang::En => &EN,
         Lang::Fr => &FR,
+        Lang::Lt => &LT,
     }
 }

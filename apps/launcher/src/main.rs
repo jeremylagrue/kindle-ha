@@ -18,7 +18,7 @@ use kindle_ui::widgets::{self as w, icons};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-const BUILD: u32 = 2;
+const BUILD: u32 = 3;
 const DIR: &str = i18n::FRAMEWORK_DIR;
 const NEXT: &str = "/tmp/kindle-ha-next";
 
@@ -154,6 +154,35 @@ fn main() {
             }
             Err(_) => {
                 let _ = display::idle();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kindle_ui::i18n::Lang;
+
+    /// These texts are drawn without being shortened: a translation that is too long runs out of the screen.
+    #[test]
+    fn texts_fit_on_the_screen_in_every_language() {
+        let s = Screen::new(Model::Touch, false);
+        let mut f = Fonts::load();
+        let width = s.w as i32 - 2 * w::margin(&s);
+        for lang in [Lang::En, Lang::Fr, Lang::Lt] {
+            let t = texts::texts(lang);
+            let footer = fill(t.footer, &[("build", "99")]);
+            for (weight, size, text) in
+                [(Weight::SemiBold, 28.0, t.title), (Weight::Regular, 16.0, t.subtitle), (Weight::Regular, 14.0, &footer)]
+            {
+                let w = f.width(weight, s.uf(size), text);
+                assert!(w <= width, "{lang:?}: {text:?} {w} > {width}");
+            }
+            let apps = read_apps(t);
+            assert_eq!(apps.iter().map(|a| a.dir.as_str()).collect::<Vec<_>>(), ["music", "intercom", "home"]);
+            for a in &apps {
+                assert!(a.detail.chars().count() <= 34, "{lang:?}: {:?} is shortened", a.detail);
             }
         }
     }

@@ -5,13 +5,17 @@
 # - Power button: the app writes /tmp/kindle-ha-sleep and exits; we give the Kindle back its UI and real sleep
 #   (hadash.sh shows the sleep image; waking up restarts the app).
 # - Long press (3 s): the app exits for good until next reboot (/tmp/kindle-ha-pause) and the Kindle UI comes back.
+#   Starting this script again (documents/hadash-start.sh) brings the app back.
+PATH=$PATH:/usr/sbin:/sbin   # stop and start are in /sbin, which an SSH session does not have on its PATH
 D=/mnt/us/hadash
 LOG=$D/hadash.log
 PIDF=/tmp/hadash-app.pid
 
 [ -f $PIDF ] && kill -0 "$(cat $PIDF)" 2>/dev/null && exit 0
 echo $$ > $PIDF
-rm -f /tmp/kindle-ha-asleep /tmp/kindle-ha-sleep
+# Started on purpose (boot, library, wake-up), so a pause left by a 3 s press no longer applies: otherwise
+# the next power-button sleep would never bring the app back
+rm -f /tmp/kindle-ha-asleep /tmp/kindle-ha-sleep /tmp/kindle-ha-pause
 log() { echo "$(date '+%F %T') app: $*" >> $LOG; }
 
 ui_pause()  { log "pause Kindle UI: $(stop framework 2>&1 | tr '\n' ' ') $(stop lab126_gui 2>&1 | tr '\n' ' ')"; }

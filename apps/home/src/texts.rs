@@ -8,6 +8,8 @@ pub struct Texts {
     pub title: &'static str,
     /// Days starting on Thursday (1 January 1970 was a Thursday), capitalized for the header.
     pub days: [&'static str; 7],
+    /// The same inside a sentence, after "since".
+    pub since_days: [&'static str; 7],
     pub months: [&'static str; 12],
     pub collection_subtitle: &'static str,
     pub battery_charging: &'static str,
@@ -103,19 +105,30 @@ pub struct Texts {
 }
 
 impl Texts {
-    /// Hour of day: "9 h" / "9 h 30" in French, "9:00" / "9:30" in English.
+    /// Hour of day: "9 h" / "9 h 30" in French, "9:00" / "9:30" in English and Lithuanian.
     pub fn time(&self, h: i64, m: i64) -> String {
         match self.lang {
             Lang::Fr if m == 0 => format!("{} h", h),
             Lang::Fr => format!("{} h {:02}", h, m),
-            Lang::En => format!("{}:{:02}", h, m),
+            Lang::En | Lang::Lt => format!("{}:{:02}", h, m),
         }
     }
 
-    /// Hour label of the forecast: "17 h" / "5 pm".
+    /// "Sunday December 13" / "Dimanche 13 décembre" / "Sekmadienis, gruodžio 13 d.".
+    pub fn date(&self, weekday: usize, day: u32, month: u32) -> String {
+        let (w, m) = (self.days[weekday], self.months[month as usize - 1]);
+        match self.lang {
+            Lang::Fr => format!("{} {} {}", w, day, m),
+            Lang::En => format!("{} {} {}", w, m, day),
+            Lang::Lt => format!("{}, {} {} d.", w, m, day),
+        }
+    }
+
+    /// Hour label of the forecast: "17 h" / "5 pm" / "17:00".
     pub fn hour(&self, h: i64) -> String {
         match self.lang {
             Lang::Fr => format!("{} h", h),
+            Lang::Lt => format!("{}:00", h),
             Lang::En => format!("{} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "am" } else { "pm" }),
         }
     }
@@ -123,106 +136,32 @@ impl Texts {
     /// A number with one decimal, with the decimal separator of the language.
     pub fn decimal(&self, s: String) -> String {
         match self.lang {
-            Lang::Fr => s.replace('.', ","),
+            Lang::Fr | Lang::Lt => s.replace('.', ","),
             Lang::En => s,
         }
     }
 
     /// Sky condition of `weather.*` entities.
     pub fn sky(&self, state: &str) -> &'static str {
-        let fr = self.lang == Lang::Fr;
+        let pick = |en, fr, lt| match self.lang {
+            Lang::En => en,
+            Lang::Fr => fr,
+            Lang::Lt => lt,
+        };
         match state {
-            "sunny" => {
-                if fr {
-                    "Ensoleillé"
-                } else {
-                    "Sunny"
-                }
-            }
-            "clear-night" => {
-                if fr {
-                    "Nuit claire"
-                } else {
-                    "Clear night"
-                }
-            }
-            "partlycloudy" => {
-                if fr {
-                    "Éclaircies"
-                } else {
-                    "Partly cloudy"
-                }
-            }
-            "cloudy" => {
-                if fr {
-                    "Ciel couvert"
-                } else {
-                    "Cloudy"
-                }
-            }
-            "fog" => {
-                if fr {
-                    "Brouillard"
-                } else {
-                    "Fog"
-                }
-            }
-            "rainy" => {
-                if fr {
-                    "Pluie"
-                } else {
-                    "Rain"
-                }
-            }
-            "pouring" => {
-                if fr {
-                    "Averses"
-                } else {
-                    "Pouring"
-                }
-            }
-            "lightning" | "lightning-rainy" => {
-                if fr {
-                    "Orage"
-                } else {
-                    "Thunderstorm"
-                }
-            }
-            "snowy" => {
-                if fr {
-                    "Neige"
-                } else {
-                    "Snow"
-                }
-            }
-            "snowy-rainy" => {
-                if fr {
-                    "Pluie et neige"
-                } else {
-                    "Sleet"
-                }
-            }
-            "hail" => {
-                if fr {
-                    "Grêle"
-                } else {
-                    "Hail"
-                }
-            }
-            "windy" | "windy-variant" => {
-                if fr {
-                    "Venteux"
-                } else {
-                    "Windy"
-                }
-            }
-            _ => {
-                if fr {
-                    "Météo"
-                } else {
-                    "Weather"
-                }
-            }
+            "sunny" => pick("Sunny", "Ensoleillé", "Saulėta"),
+            "clear-night" => pick("Clear night", "Nuit claire", "Giedra naktis"),
+            "partlycloudy" => pick("Partly cloudy", "Éclaircies", "Mažai debesuota"),
+            "cloudy" => pick("Cloudy", "Ciel couvert", "Debesuota"),
+            "fog" => pick("Fog", "Brouillard", "Rūkas"),
+            "rainy" => pick("Rain", "Pluie", "Lietus"),
+            "pouring" => pick("Pouring", "Averses", "Liūtis"),
+            "lightning" | "lightning-rainy" => pick("Thunderstorm", "Orage", "Perkūnija"),
+            "snowy" => pick("Snow", "Neige", "Sniegas"),
+            "snowy-rainy" => pick("Sleet", "Pluie et neige", "Šlapdriba"),
+            "hail" => pick("Hail", "Grêle", "Kruša"),
+            "windy" | "windy-variant" => pick("Windy", "Venteux", "Vėjuota"),
+            _ => pick("Weather", "Météo", "Orai"),
         }
     }
 }
@@ -231,6 +170,7 @@ const EN: Texts = Texts {
     lang: Lang::En,
     title: "Home",
     days: ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"],
+    since_days: ["thursday", "friday", "saturday", "sunday", "monday", "tuesday", "wednesday"],
     months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     collection_subtitle: "  ·  Collection {day}: {types}",
     battery_charging: "{n} % · charging",
@@ -325,6 +265,7 @@ const FR: Texts = Texts {
     lang: Lang::Fr,
     title: "Maison",
     days: ["Jeudi", "Vendredi", "Samedi", "Dimanche", "Lundi", "Mardi", "Mercredi"],
+    since_days: ["jeudi", "vendredi", "samedi", "dimanche", "lundi", "mardi", "mercredi"],
     months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
     collection_subtitle: "  ·  Collecte {day} : {types}",
     battery_charging: "{n} % · en charge",
@@ -415,9 +356,120 @@ const FR: Texts = Texts {
     current_set_point: "Consigne actuelle",
 };
 
+const LT: Texts = Texts {
+    lang: Lang::Lt,
+    title: "Namai",
+    days: ["Ketvirtadienis", "Penktadienis", "Šeštadienis", "Sekmadienis", "Pirmadienis", "Antradienis", "Trečiadienis"],
+    // Genitive, as in "nuo pirmadienio 9:00"
+    since_days: ["ketvirtadienio", "penktadienio", "šeštadienio", "sekmadienio", "pirmadienio", "antradienio", "trečiadienio"],
+    // Genitive, as in "gruodžio 21 d."
+    months: [
+        "sausio",
+        "vasario",
+        "kovo",
+        "balandžio",
+        "gegužės",
+        "birželio",
+        "liepos",
+        "rugpjūčio",
+        "rugsėjo",
+        "spalio",
+        "lapkričio",
+        "gruodžio",
+    ],
+    collection_subtitle: "  ·  Atliekos {day}: {types}",
+    battery_charging: "{n} % · kraunasi",
+    away_title: "Išvykimo režimas{since}",
+    since: " nuo {when}",
+    patio_open: "Terasos durys atidarytos",
+    open_for: "Jau {duration}{outside}",
+    outside_suffix: ", lauke {t}",
+    steady: "nepakito",
+    co2_title: "Atidarykite langą 5 minutėms",
+    co2_detail: "CO₂ {ppm} ppm · {room}",
+    peak_until: "{name}: pikas iki {time}",
+    peak_now: "{name}: dabar pikas",
+    peak_detail: "Šildymas sumažintas · nejunkite džiovyklės, orkaitės ir indaplovės",
+    peak_next: "{name}: pikas {when}",
+    soon: "netrukus",
+    peak_fire: "Verta užkurti židinį iš vakaro",
+    i_lit_a_fire: "Užkūriau židinį",
+    bulky_title: "Šįvakar išneškite stambias atliekas",
+    bulky_detail: "Prie kelio, išveš per savaitę",
+    bin_title: "Išstumkite konteinerį: {types}",
+    bins_title: "Išstumkite konteinerius: {types}",
+    bin_detail: "Išveš {day} iki 7:00{snow}",
+    bin_snow: " · nukaskite aplink sniegą",
+    bin_out: "Išstumta",
+    fire_title: "Užkurkite židinį {rest}",
+    see: "Žiūrėti  ›",
+    set_to: "Nustatyta {v}",
+    set_unknown: "Nustatymas nežinomas",
+    back_to: " · {t} po {m} min",
+    air_out: " · Išvėdinkite",
+    air_so_so: " · Tvanku",
+    outside: "Lauke",
+    feels: "Juntama {t}",
+    tonight: "Naktį {t}",
+    tonight_lower: "naktį {t}",
+    actions: "Veiksmai",
+    bright: "Ryšku",
+    dim: "Jauku",
+    bright_detail: "visi šviestuvai",
+    dim_detail: "tik lempos",
+    tap_off: "palieskite: išjungti",
+    coffee: "Kava",
+    coffee_heating: "kaista: {m} min",
+    coffee_ready: "paruošta · dar {m} min",
+    coffee_on: "įjungta",
+    tap_on: "palieskite: įjungti",
+    windows_and_blinds: "langai ir žaliuzės",
+    fireplace: "Židinys",
+    fire_lit: "kūrenasi",
+    hourly_weather: "orai kas valandą",
+    door: "Durys",
+    door_open_left: "atrakintos · dar {m} min",
+    door_tap_open: "atrakinti {m} min",
+    unlocked: "atrakintos",
+    locking: "rakinamos…",
+    unlocking: "atrakinamos…",
+    jammed: "spyna užstrigo!",
+    lock_unreachable: "spyna nepasiekiama",
+    away: "Išvykę",
+    tap_back: "palieskite: grįžome",
+    leaving: "Išvykstame",
+    tap_away: "išvykimo režimas",
+    ha_disconnected_since: "HA atsijungė · duomenys nuo {time}",
+    ha_disconnected: "HA atsijungė",
+    leaving_question: "Išvykstate?",
+    cancel: "Atšaukti",
+    leave: "Išvykstame",
+    ok: "Gerai",
+    back: "‹  Atgal",
+    sub_footer: "versija {build} · užsidarys po {s} s be lietimo",
+    stop: "Stabdyti",
+    sent: "Išsiųsta: {what}",
+    fireplace_subtitle: "Dangus ir temperatūra artimiausias 12 valandų",
+    forecast_unavailable: "prognozė nepasiekiama",
+    lit_at: "Užkurtas {time}",
+    fire_lit_button: "Užkurtas",
+    tap_cancel: "palieskite: atšaukti",
+    forecast_waiting: "Laukiama prognozės iš HA",
+    heating_on: "Šildymas įjungtas",
+    heating_on_in: "Šildoma: {rooms}",
+    and: " ir ",
+    alert_detail: "{heating} · atidarytos jau {m} min",
+    alert_close: "Uždarykite jas: šis ekranas dings savaime.",
+    currently_set: "Dabar nustatyta {v} °C",
+    it_is: "Dabar {t}",
+    new_set_point: "Nauja temperatūra",
+    current_set_point: "Nustatyta temperatūra",
+};
+
 pub fn texts(lang: Lang) -> &'static Texts {
     match lang {
         Lang::En => &EN,
         Lang::Fr => &FR,
+        Lang::Lt => &LT,
     }
 }

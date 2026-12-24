@@ -83,9 +83,36 @@ const FR: Texts = Texts {
     no_albums: "Aucun album : ajoute-les dans albums/list",
 };
 
+// Speaker names cannot be declined: they always stand alone, after a colon or a dot.
+const LT: Texts = Texts {
+    title: "Muzika",
+    subtitle: "Grotuvas: {where}",
+    subtitle_offline: "Neprisijungus: iš Kindle, be interneto",
+    grid_subtitle: "Pasirinkite albumą · grotuvas: {where}",
+    this_device: "Kindle",
+    back: "‹ Albumai",
+    ha_disconnected: "HA atsijungė",
+    playing: "Grojama",
+    paused: "Pristabdyta",
+    band_detail: "{status} · {where}",
+    local_playing: "Kindle groja albumą neprisijungus",
+    not_a_player: "Kindle dar nėra muzikos grotuvas",
+    speaker_unavailable: "Kolonėlė neatsako",
+    tap_cover: "Palieskite viršelį ir klausykitės",
+    offline_tile: "Čia, neprisijungus",
+    offline_tile_detail: "Iš Kindle, serverio nereikia",
+    max_headphones: "Didžiausias ausinių garsumas",
+    volume: "Garsumas iš 10",
+    footer: "versija {build} · įjungimo mygtukas: miegas · Pradžia: meniu",
+    sleeping: "Miega",
+    wake_hint: "Paspauskite įjungimo mygtuką, kad pažadintumėte",
+    no_albums: "Albumų nėra: įrašykite juos į albums/list",
+};
+
 pub fn texts(lang: Lang) -> &'static Texts {
     match lang {
         Lang::En => &EN,
         Lang::Fr => &FR,
+        Lang::Lt => &LT,
     }
 }

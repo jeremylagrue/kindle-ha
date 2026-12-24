@@ -30,7 +30,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-pub const BUILD: u32 = 31;
+pub const BUILD: u32 = 32;
 const DEFAULT_DIR: &str = "/mnt/us/kindle-ha/apps/music";
 /// Default outputs: the Kindle itself (squeezelite) and one speaker. Adapt in the `outputs` file.
 const DEFAULT_OUTPUTS: &str = "media_player.kindle|Here|Headphones|headphones\nmedia_player.living_room|Living room|Speaker|speaker";

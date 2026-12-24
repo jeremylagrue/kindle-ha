@@ -18,7 +18,7 @@ mod state;
 mod texts;
 
 use clock::{epoch, epoch_iso};
-use draw::{action_rect, back_rect, confirm_rects, cta_rect, fire_button_rect, room_rect, window_button};
+use draw::{action_rect, back_rect, confirm_rects, cta_rect, fire_button_rect, plus_minus_rects, room_rect, window_button_rect};
 use kindle_ui::canvas::{Canvas, Fonts};
 use kindle_ui::screen::{app_dir, setting, Model, Screen};
 use kindle_ui::widgets::inside;
@@ -30,7 +30,7 @@ use std::process::Command;
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-pub const BUILD: u32 = 23;
+pub const BUILD: u32 = 25;
 const DEFAULT_DIR: &str = "/mnt/us/kindle-ha/apps/home";
 /// Written on a deliberate exit (3 s press): the Paperwhite scripts do not restart the app until the next boot.
 const PAUSE_FILE: &str = "/tmp/kindle-ha-pause";
@@ -73,10 +73,8 @@ fn touch(s: &mut State, ha: &ha::Ha, x: i32, y: i32) -> bool {
         View::RoofWindows => {
             let Some(rw) = &s.cfg.roof_windows else { return false };
             // up / ■ / down per row, Back; the rest is ignored
-            let hit = (0..rw.rows.len().min(2)).flat_map(|i| (0..3).map(move |b| (i, b))).find(|(i, b)| {
-                let (bx, bw) = window_button(*b);
-                inside((bx, draw::Y_WINDOW_ROWS[*i], bw, draw::H_WINDOW_ROW), x, y)
-            });
+            let hit =
+                (0..rw.rows.len().min(2)).flat_map(|i| (0..3).map(move |b| (i, b))).find(|(i, b)| inside(window_button_rect(*i, *b), x, y));
             if let Some((i, b)) = hit {
                 let script = rw.rows[i].scripts[b].clone();
                 eprintln!("home: {} → {}", rw.rows[i].name, script);
@@ -121,9 +119,10 @@ fn touch(s: &mut State, ha: &ha::Ha, x: i32, y: i32) -> bool {
             let climate = s.cfg.rooms[room].climate.clone();
             let min = s.attr_f64(&climate, "min_temp").unwrap_or(5.0);
             let max = s.attr_f64(&climate, "max_temp").unwrap_or(30.0);
-            if inside((draw::MARGIN + 40, draw::Y_PLUS_MINUS, draw::W_PLUS_MINUS, draw::H_PLUS_MINUS), x, y) {
+            let (minus, plus) = plus_minus_rects();
+            if inside(minus, x, y) {
                 s.view = View::SetPoint(room, (value - SET_POINT_STEP).max(min));
-            } else if inside((draw::RIGHT - 40 - draw::W_PLUS_MINUS, draw::Y_PLUS_MINUS, draw::W_PLUS_MINUS, draw::H_PLUS_MINUS), x, y) {
+            } else if inside(plus, x, y) {
                 s.view = View::SetPoint(room, (value + SET_POINT_STEP).min(max));
             } else if inside(cancel, x, y) {
                 s.view = View::Main;
@@ -279,13 +278,15 @@ fn main() {
     eprintln!("home: build {}", BUILD);
     let token = setting("HA_TOKEN", &dir, "token").expect("no Home Assistant token");
     let cfg = config::Config::load(&dir);
+    let portrait = cfg.orientation == config::Orientation::Portrait;
+    draw::set_portrait(portrait);
 
     let (tx, rx) = channel();
     let (tx_ha, rx_ha) = channel();
     let (tx_touch, rx_touch) = channel();
     let (tx_power, rx_power) = channel();
-    // Fixed layout: Paperwhite 2 in landscape (1024 × 758)
-    let screen = Screen::new(Model::Paperwhite2, true);
+    // Fixed layout: Paperwhite 2, landscape (1024 × 758) or portrait (758 × 1024)
+    let screen = Screen::new(Model::Paperwhite2, !portrait);
     let ha = ha::connect(&dir, token, cfg.entities(), tx_ha);
     input::listen(tx_touch, screen, setting("TOUCH", &dir, "touch").unwrap_or_default());
     input::home_button(tx_power);

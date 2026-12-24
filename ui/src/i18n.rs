@@ -2,13 +2,14 @@
 //! module only picks the language and fills placeholders.
 //!
 //! Language: `LANG_UI` env var, else the `lang` file in the app folder, else the `lang` file of the framework
-//! folder (`/mnt/us/kindle-ha`), else English. Values: `en`, `fr`.
+//! folder (`/mnt/us/kindle-ha`), else English. Values: `en`, `fr`, `lt` (Lithuanian).
 //! To add a language: add a variant here, then a table in each app's `texts.rs`.
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Lang {
     En,
     Fr,
+    Lt,
 }
 
 /// Framework folder on a Kindle Touch, where a device-wide `lang` file can live.
@@ -19,6 +20,7 @@ pub fn lang(app_dir: &str) -> Lang {
     let v = crate::screen::setting("LANG_UI", app_dir, "lang").or_else(|| crate::screen::setting("LANG_UI", FRAMEWORK_DIR, "lang"));
     match v.as_deref() {
         Some(l) if l.starts_with("fr") => Lang::Fr,
+        Some(l) if l.starts_with("lt") => Lang::Lt,
         _ => Lang::En,
     }
 }

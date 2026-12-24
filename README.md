@@ -18,7 +18,7 @@ render server, no browser and no polling.
 
 > This repository is a **reference implementation**, written to be read and adapted by AI coding agents (and their
 > humans). Start with [`AGENTS.md`](AGENTS.md): how it works, how to adapt it to another home, and the traps we
-> already fell into. On-screen texts exist in English and French.
+> already fell into. On-screen texts exist in English, French and Lithuanian.
 
 ## What is inside
 
@@ -43,7 +43,7 @@ intercom (pick a speaker, hold to talk, the message plays on it) and the music r
 
 ## The wall panel (`apps/home`)
 
-Landscape, 1024 × 758, IBM Plex Sans, 16 gray levels. Everything below is optional, switched on by `home.json`:
+Landscape (1024 × 758) by default, or portrait (758 × 1024) with `"orientation": "portrait"` in `home.json`; IBM Plex Sans, 16 gray levels. Everything below is optional, switched on by `home.json`:
 
 - header: time, date, next garbage collection;
 - one **suggestion band** at a time, by priority (door left open, CO₂, electricity peak, light a fire…), empty when
@@ -87,6 +87,9 @@ HA_HOST=192.168.1.10:8123 HA_TOKEN=xxxx HOME_CONFIG_FILE=home.json tools/preview
 HA_HOST=192.168.1.10:8123 HA_TOKEN_FILE=~/kindle_token HOME_CONFIG_FILE=home.json tools/install-paperwhite.sh
 # 5. Eject, reboot the Kindle: the app starts ~45 s after boot.
 ```
+
+To start or stop the panel from the Kindle, open "Home dashboard - start" or "Home dashboard - stop" in the library (if
+your jailbreak supports scriptlets). After a stop, the panel stays off, even after a reboot, until you start it again.
 
 Kindle Touch (launcher, music, intercom): [docs/kindle-touch-setup.md](docs/kindle-touch-setup.md).
 

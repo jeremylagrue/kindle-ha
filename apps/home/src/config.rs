@@ -5,16 +5,26 @@
 
 use serde::Deserialize;
 
+#[derive(Deserialize, Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Orientation {
+    #[default]
+    Landscape,
+    Portrait,
+}
+
 #[derive(Deserialize, Default, Debug)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    /// Screen orientation (default landscape): 1024 × 758, or portrait 758 × 1024 with three columns of tiles.
+    pub orientation: Orientation,
     /// Header title (default: the language's "Home").
     pub title: Option<String>,
     /// Sensor holding the local UTC offset in seconds (the Kindle clock runs in UTC).
     pub utc_offset_sensor: Option<String>,
     /// `weather.*` entity: outside temperature and sky.
     pub weather: Option<String>,
-    /// Heated rooms, up to 7 tiles (4 columns, 2 rows; the 8th tile is the outside one).
+    /// Heated rooms, up to 7 tiles (4 columns, 2 rows; 3 columns in portrait; the 8th tile is the outside one).
     pub rooms: Vec<Room>,
     pub outside: Outside,
     pub scenes: Option<Scenes>,
@@ -321,6 +331,14 @@ mod tests {
         let c: Config = serde_json::from_str(s).expect("home.example.json must parse");
         assert!(!c.rooms.is_empty());
         assert!(c.entities().iter().all(|e| e.contains('.')));
+    }
+
+    #[test]
+    fn orientation_defaults_to_landscape() {
+        let parse = |s: &str| serde_json::from_str::<Config>(s);
+        assert_eq!(parse("{}").unwrap().orientation, Orientation::Landscape);
+        assert_eq!(parse(r#"{"orientation": "portrait"}"#).unwrap().orientation, Orientation::Portrait);
+        assert!(parse(r#"{"orientation": "sideways"}"#).is_err());
     }
 
     #[test]

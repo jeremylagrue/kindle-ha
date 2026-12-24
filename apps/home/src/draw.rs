@@ -9,82 +9,206 @@ use kindle_ui::i18n::fill;
 use kindle_ui::widgets::Rect;
 use serde_json::Value;
 
-pub const W: i32 = 1024;
+thread_local! {
+    static PORTRAIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Chooses the canvas: portrait 758 × 1024, else landscape 1024 × 758. Set once at start, before any drawing or touch.
+pub fn set_portrait(on: bool) {
+    PORTRAIT.with(|p| p.set(on));
+}
+
+pub fn is_portrait() -> bool {
+    PORTRAIT.with(|p| p.get())
+}
+
+/// Width and height of the canvas.
+pub fn width() -> i32 {
+    if is_portrait() {
+        758
+    } else {
+        1024
+    }
+}
+
+pub fn height() -> i32 {
+    if is_portrait() {
+        1024
+    } else {
+        758
+    }
+}
+
 pub const MARGIN: i32 = 32;
-pub const RIGHT: i32 = W - MARGIN;
+pub fn right() -> i32 {
+    width() - MARGIN
+}
 pub const Y_BAND: i32 = 100;
 pub const H_BAND: i32 = 80;
 /// Action button on the right of the band.
 pub const W_CTA: i32 = 200;
 pub const Y_ROOMS: i32 = 196;
 pub const H_ROOM: i32 = 104;
-/// Actions: one grid of 4 columns.
-pub const Y_ACTIONS: i32 = 452;
+/// Columns of the grid shared by rooms and actions.
+fn columns() -> i32 {
+    if is_portrait() {
+        3
+    } else {
+        4
+    }
+}
+/// Actions: one grid under the rooms (3 rows of rooms in portrait, 2 in landscape).
+pub fn y_actions() -> i32 {
+    if is_portrait() {
+        570
+    } else {
+        452
+    }
+}
 /// 80 px tile + 12 px gap.
 pub const ACTIONS_STEP: i32 = 92;
 /// ≈ 9.6 mm on the Kindle screen.
 pub const H_BUTTON: i32 = 80;
-/// 4-column grid, shared by rooms and actions.
-pub const W_TILE: i32 = (RIGHT - MARGIN - 3 * 8) / 4;
-/// Roof window screen: weather strip, one ▲ / ■ / ▼ row per target, Back.
+/// Tile width of the grid, shared by rooms and actions.
+pub fn w_tile() -> i32 {
+    (right() - MARGIN - (columns() - 1) * 8) / columns()
+}
+/// Roof window screen: weather strip, one ▲ / ■ / ▼ row per target, Back. In portrait the window and its name
+/// are above the buttons, which take the whole width.
 const Y_WINDOWS_WEATHER: i32 = 100;
-pub const Y_WINDOW_ROWS: [i32; 2] = [220, 370];
 pub const H_WINDOW_ROW: i32 = 100;
-const X_WINDOW_BUTTONS: i32 = MARGIN + 290;
+/// Top of the buttons of roof window row i.
+pub fn y_window_row(i: usize) -> i32 {
+    if is_portrait() {
+        [330, 600][i]
+    } else {
+        [220, 370][i]
+    }
+}
+fn x_window_buttons() -> i32 {
+    if is_portrait() {
+        MARGIN
+    } else {
+        MARGIN + 290
+    }
+}
 /// Back button of the sub-screens.
-pub const Y_BACK: i32 = 656;
+pub fn y_back() -> i32 {
+    height() - 102
+}
 // Fireplace screen
 pub const Y_FIRE_BAND: i32 = 100;
-const H_FIRE_BAND: i32 = 80;
 pub const W_FIRE_BUTTON: i32 = 250;
 pub const H_FIRE_BUTTON: i32 = 56;
-const Y_FIRE_TEMPS: i32 = 230;
-const Y_BARS: [i32; 2] = [248, 478];
-const Y_SKY: i32 = 512;
-const Y_HOURS: i32 = 564;
+/// The advice and its button share the band side by side; in portrait the button goes under the text.
+fn h_fire_band() -> i32 {
+    if is_portrait() {
+        140
+    } else {
+        80
+    }
+}
+fn y_fire_temps() -> i32 {
+    if is_portrait() {
+        300
+    } else {
+        230
+    }
+}
+fn y_bars() -> [i32; 2] {
+    if is_portrait() {
+        [320, 620]
+    } else {
+        [248, 478]
+    }
+}
+fn y_sky() -> i32 {
+    if is_portrait() {
+        670
+    } else {
+        512
+    }
+}
+fn y_hours() -> i32 {
+    if is_portrait() {
+        722
+    } else {
+        564
+    }
+}
 // Set point screen
-pub const Y_PLUS_MINUS: i32 = 230;
+pub fn y_plus_minus() -> i32 {
+    if is_portrait() {
+        280
+    } else {
+        230
+    }
+}
 pub const H_PLUS_MINUS: i32 = 160;
-pub const W_PLUS_MINUS: i32 = 200;
-pub const Y_CONFIRM: i32 = 600;
+fn w_plus_minus() -> i32 {
+    if is_portrait() {
+        150
+    } else {
+        200
+    }
+}
+pub fn y_confirm() -> i32 {
+    height() - 158
+}
 
-/// Room tile k -> rectangle (4 columns).
+/// Room tile k -> rectangle.
 pub fn room_rect(i: usize) -> Rect {
-    (MARGIN + (i as i32 % 4) * (W_TILE + 8), Y_ROOMS + (i as i32 / 4) * (H_ROOM + 8), W_TILE, H_ROOM)
+    let n = columns();
+    (MARGIN + (i as i32 % n) * (w_tile() + 8), Y_ROOMS + (i as i32 / n) * (H_ROOM + 8), w_tile(), H_ROOM)
 }
 
 /// Action tile k -> rectangle.
 pub fn action_rect(k: usize) -> Rect {
-    (MARGIN + (k % 4) as i32 * (W_TILE + 8), Y_ACTIONS + (k / 4) as i32 * ACTIONS_STEP, W_TILE, H_BUTTON)
+    let n = columns();
+    (MARGIN + (k as i32 % n) * (w_tile() + 8), y_actions() + (k as i32 / n) * ACTIONS_STEP, w_tile(), H_BUTTON)
 }
 
 /// Position and width of button b (0 ▲, 1 ■, 2 ▼) of a roof window row; Stop is narrower.
 pub fn window_button(b: usize) -> (i32, i32) {
-    let w = RIGHT - X_WINDOW_BUTTONS;
+    let x0 = x_window_buttons();
+    let w = right() - x0;
     let (wide, narrow) = ((w - 16) * 38 / 100, (w - 16) - 2 * ((w - 16) * 38 / 100));
     match b {
-        0 => (X_WINDOW_BUTTONS, wide),
-        1 => (X_WINDOW_BUTTONS + wide + 8, narrow),
-        _ => (RIGHT - wide, wide),
+        0 => (x0, wide),
+        1 => (x0 + wide + 8, narrow),
+        _ => (right() - wide, wide),
     }
+}
+
+/// Rectangles of the buttons of roof window row i.
+pub fn window_button_rect(i: usize, b: usize) -> Rect {
+    let (x, w) = window_button(b);
+    (x, y_window_row(i), w, H_WINDOW_ROW)
+}
+
+/// The − and + buttons of the set point screen.
+pub fn plus_minus_rects() -> (Rect, Rect) {
+    let w = w_plus_minus();
+    ((MARGIN + 40, y_plus_minus(), w, H_PLUS_MINUS), (right() - 40 - w, y_plus_minus(), w, H_PLUS_MINUS))
 }
 
 /// Cancel / confirm buttons of the confirmation screens: (cancel rect, confirm rect).
 pub fn confirm_rects() -> (Rect, Rect) {
-    let w = (RIGHT - MARGIN - 32) / 2;
-    ((MARGIN, Y_CONFIRM, w, H_BUTTON), (RIGHT - w, Y_CONFIRM, w, H_BUTTON))
+    let w = (right() - MARGIN - 32) / 2;
+    ((MARGIN, y_confirm(), w, H_BUTTON), (right() - w, y_confirm(), w, H_BUTTON))
 }
 
 pub fn back_rect() -> Rect {
-    (MARGIN, Y_BACK, RIGHT - MARGIN, H_BUTTON)
+    (MARGIN, y_back(), right() - MARGIN, H_BUTTON)
 }
 
 pub fn fire_button_rect() -> Rect {
-    (RIGHT - 12 - W_FIRE_BUTTON, Y_FIRE_BAND + 12, W_FIRE_BUTTON, H_FIRE_BUTTON)
+    let y = if is_portrait() { Y_FIRE_BAND + 74 } else { Y_FIRE_BAND + 12 };
+    (right() - 12 - W_FIRE_BUTTON, y, W_FIRE_BUTTON, H_FIRE_BUTTON)
 }
 
 pub fn cta_rect() -> Rect {
-    (RIGHT - W_CTA, Y_BAND, W_CTA, H_BAND)
+    (right() - W_CTA, Y_BAND, W_CTA, H_BAND)
 }
 
 /// Room tile (one model): name + heating icon, current temperature, set point + humidity or air.
@@ -265,7 +389,7 @@ fn sub_footer(c: &mut Canvas, f: &mut Fonts, s: &State, y: i32) {
 fn back_button(c: &mut Canvas, f: &mut Fonts, s: &State) {
     let (x, y, w, h) = back_rect();
     c.frame(x, y, w, h, 2, BLACK);
-    c.text_center(f, Weight::Regular, 22.0, W / 2, y + h / 2 + 8, s.t.back, BLACK);
+    c.text_center(f, Weight::Regular, 22.0, width() / 2, y + h / 2 + 8, s.t.back, BLACK);
 }
 
 fn sub_header(c: &mut Canvas, f: &mut Fonts, s: &State, title: &str, subtitle: &str) {
@@ -273,7 +397,7 @@ fn sub_header(c: &mut Canvas, f: &mut Fonts, s: &State, title: &str, subtitle: &
     c.text(f, Weight::SemiBold, 28.0, MARGIN, 54, title, BLACK);
     c.text(f, Weight::Regular, 16.0, MARGIN, 80, subtitle, GRAY_TEXT);
     let (time, _) = s.clock();
-    c.text_right(f, Weight::Light, 40.0, RIGHT, 70, &time, GRAY_TEXT);
+    c.text_right(f, Weight::Light, 40.0, right(), 70, &time, GRAY_TEXT);
 }
 
 /// Whatever the state asks for: alert, sub-screen or main screen.
@@ -315,13 +439,16 @@ fn main(c: &mut Canvas, f: &mut Fonts, s: &State) {
             subtitle += &fill(t.collection_subtitle, &[("day", day), ("types", &types.to_lowercase())]);
         }
     }
-    c.text(f, Weight::Regular, 16.0, MARGIN, 80, &subtitle, GRAY_TEXT);
-    c.text_right(f, Weight::Light, 60.0, RIGHT, 84, &time, BLACK);
     let tw = f.width(Weight::Light, 60.0, &time);
+    // The date line stops before the clock (and the battery, when shown): on the portrait canvas it can be too long
+    let battery_room = if s.battery.is_some_and(|(n, ch)| !ch || n < 20) { 140 } else { 0 };
+    let subtitle = f.fit(Weight::Regular, 16.0, &subtitle, right() - tw - 24 - battery_room - MARGIN);
+    c.text(f, Weight::Regular, 16.0, MARGIN, 80, &subtitle, GRAY_TEXT);
+    c.text_right(f, Weight::Light, 60.0, right(), 84, &time, BLACK);
     // Battery: the Kindle is always plugged in; shown only when not charging or low
     if let Some((level, charging)) = s.battery.filter(|(n, ch)| !*ch || *n < 20) {
         let text = if charging { fill(t.battery_charging, &[("n", &level.to_string())]) } else { format!("{} %", level) };
-        let xt = RIGHT - tw - 24 - f.width(Weight::Regular, 16.0, &text);
+        let xt = right() - tw - 24 - f.width(Weight::Regular, 16.0, &text);
         c.text(f, Weight::Regular, 16.0, xt, 78, &text, GRAY_TEXT);
         let xb = xt - 38;
         c.frame(xb, 64, 26, 14, 2, BLACK);
@@ -331,11 +458,13 @@ fn main(c: &mut Canvas, f: &mut Fonts, s: &State) {
 
     // Suggestion band: one at a time; nothing to suggest = the space stays empty
     if let Some(sug) = s.suggestion() {
-        c.rect(MARGIN, Y_BAND, RIGHT - MARGIN, H_BAND, BLACK);
+        c.rect(MARGIN, Y_BAND, right() - MARGIN, H_BAND, BLACK);
         c.rect(MARGIN, Y_BAND, 6, H_BAND, WHITE);
         band_icon(c, sug.icon, (MARGIN + 36) as f32, (Y_BAND + H_BAND / 2) as f32);
-        c.text(f, Weight::SemiBold, 20.0, MARGIN + 66, Y_BAND + 36, &sug.title, WHITE);
-        c.text(f, Weight::Regular, 16.0, MARGIN + 66, Y_BAND + 62, &sug.detail, GRAY_LIGHT);
+        let room = right() - MARGIN - 66 - if sug.action.is_some() { W_CTA } else { 0 } - 16;
+        let (title, detail) = (f.fit(Weight::SemiBold, 20.0, &sug.title, room), f.fit(Weight::Regular, 16.0, &sug.detail, room));
+        c.text(f, Weight::SemiBold, 20.0, MARGIN + 66, Y_BAND + 36, &title, WHITE);
+        c.text(f, Weight::Regular, 16.0, MARGIN + 66, Y_BAND + 62, &detail, GRAY_LIGHT);
         if let Some(cta) = sug.action {
             let label = match &cta {
                 Cta::Service(l, _, _, _) => l.as_str(),
@@ -393,7 +522,7 @@ fn main(c: &mut Canvas, f: &mut Fonts, s: &State) {
     // Actions
     let actions = s.actions();
     if !actions.is_empty() {
-        c.text(f, Weight::Regular, 16.0, MARGIN, Y_ACTIONS - 10, t.actions, GRAY_TEXT);
+        c.text(f, Weight::Regular, 16.0, MARGIN, y_actions() - 10, t.actions, GRAY_TEXT);
     }
     let scene = s.scene();
     for (k, a) in actions.iter().enumerate() {
@@ -491,7 +620,7 @@ fn main(c: &mut Canvas, f: &mut Fonts, s: &State) {
             Some(h) => fill(t.ha_disconnected_since, &[("time", h)]),
             None => t.ha_disconnected.into(),
         };
-        c.text(f, Weight::SemiBold, 16.0, MARGIN, 742, &text, BLACK);
+        c.text(f, Weight::SemiBold, 16.0, MARGIN, height() - 16, &text, BLACK);
     }
 }
 
@@ -502,7 +631,7 @@ fn roof_windows(c: &mut Canvas, f: &mut Fonts, s: &State) {
     let t = s.t;
     sub_header(c, f, s, &rw.title, &rw.subtitle);
     // Weather strip: current sky and temperature, next rain
-    c.rect(MARGIN, Y_WINDOWS_WEATHER, RIGHT - MARGIN, 70, 0xEE);
+    c.rect(MARGIN, Y_WINDOWS_WEATHER, right() - MARGIN, 70, 0xEE);
     let mut line = t.sky(s.cfg.weather.as_deref().and_then(|w| s.values.get(w)).map(String::as_str).unwrap_or("")).to_string();
     if let Some(v) = s.outside() {
         line = format!("{}, {}", line, s.degrees(v));
@@ -513,9 +642,11 @@ fn roof_windows(c: &mut Canvas, f: &mut Fonts, s: &State) {
     }
     let now = epoch();
     for (i, row) in rw.rows.iter().enumerate().take(2) {
-        let y = Y_WINDOW_ROWS[i];
-        roof_window(c, (MARGIN + 60) as f32, (y + H_WINDOW_ROW / 2) as f32, i == 1);
-        c.text(f, Weight::SemiBold, 24.0, MARGIN + 130, y + H_WINDOW_ROW / 2 + 9, &row.name, BLACK);
+        let y = y_window_row(i);
+        // Beside the buttons; in portrait above them
+        let cy = if is_portrait() { y - 52 } else { y + H_WINDOW_ROW / 2 };
+        roof_window(c, (MARGIN + 60) as f32, cy as f32, i == 1);
+        c.text(f, Weight::SemiBold, 24.0, MARGIN + 130, cy + 9, &row.name, BLACK);
         for b in 0..3 {
             let (x, w) = window_button(b);
             let pressed = matches!(s.window_sent, Some((r, k, when)) if r == i && k == b && now - when < SENT_HIGHLIGHT);
@@ -545,15 +676,15 @@ fn roof_windows(c: &mut Canvas, f: &mut Fonts, s: &State) {
                 f,
                 Weight::SemiBold,
                 16.0,
-                X_WINDOW_BUTTONS,
-                Y_WINDOW_ROWS[1] + H_WINDOW_ROW + 40,
+                x_window_buttons(),
+                y_window_row(1) + H_WINDOW_ROW + 40,
                 &fill(t.sent, &[("what", what)]),
                 BLACK,
             );
         }
     }
     back_button(c, f, s);
-    sub_footer(c, f, s, 750);
+    sub_footer(c, f, s, height() - 8);
 }
 
 /// Fireplace screen: advice and "Fire lit" button in the band, then the next 12 hours (temperature, cloud cover
@@ -562,12 +693,16 @@ fn fireplace(c: &mut Canvas, f: &mut Fonts, s: &State) {
     let Some(fp) = &s.cfg.fireplace else { return };
     let t = s.t;
     sub_header(c, f, s, t.fireplace, t.fireplace_subtitle);
-    c.rect(MARGIN, Y_FIRE_BAND, RIGHT - MARGIN, H_FIRE_BAND, 0xEE);
+    c.rect(MARGIN, Y_FIRE_BAND, right() - MARGIN, h_fire_band(), 0xEE);
     let text =
         s.values.get(&fp.forecast).map(String::as_str).filter(|v| *v != "unknown" && *v != "unavailable").unwrap_or(t.forecast_unavailable);
-    c.text(f, Weight::SemiBold, 24.0, MARGIN + 20, Y_FIRE_BAND + 36, &s.fire_title(text), BLACK);
+    // Beside the button; in portrait the button is under the text
+    let room = if is_portrait() { right() - 2 * MARGIN - 8 } else { fire_button_rect().0 - MARGIN - 36 };
+    let title = f.fit(Weight::SemiBold, 24.0, &s.fire_title(text), room);
+    c.text(f, Weight::SemiBold, 24.0, MARGIN + 20, Y_FIRE_BAND + 36, &title, BLACK);
     if let Some(reason) = s.attr_str(&fp.forecast, &fp.reason_attribute) {
-        c.text(f, Weight::Regular, 16.0, MARGIN + 20, Y_FIRE_BAND + 62, reason, GRAY_TEXT);
+        let reason = f.fit(Weight::Regular, 16.0, reason, room);
+        c.text(f, Weight::Regular, 16.0, MARGIN + 20, Y_FIRE_BAND + 62, &reason, GRAY_TEXT);
     }
     let (bx, by, bw, bh) = fire_button_rect();
     if s.fire_lit() {
@@ -590,18 +725,18 @@ fn fireplace(c: &mut Canvas, f: &mut Fonts, s: &State) {
     // The 12 hours
     let advised = s.attr(&fp.forecast, &fp.hour_attribute).and_then(Value::as_i64);
     let hours = s.attr(&fp.forecast, &fp.hours_attribute).and_then(Value::as_array).cloned().unwrap_or_default();
-    let w = (RIGHT - MARGIN) as f32 / 12.0;
-    let (top, bottom) = (Y_BARS[0], Y_BARS[1]);
+    let w = (right() - MARGIN) as f32 / 12.0;
+    let (top, bottom) = (y_bars()[0], y_bars()[1]);
     for (i, h) in hours.iter().take(12).enumerate() {
         let (xa, xb) = ((MARGIN as f32 + i as f32 * w) as i32, (MARGIN as f32 + (i + 1) as f32 * w) as i32);
         let cx = (xa + xb) / 2;
         let night = h[fp.day_key.as_str()].as_bool() == Some(false);
         let bg = if night { 0xEE } else { WHITE };
         if night {
-            c.rect(xa, Y_FIRE_TEMPS - 32, xb - xa, Y_HOURS + 24 - (Y_FIRE_TEMPS - 32), bg);
+            c.rect(xa, y_fire_temps() - 32, xb - xa, y_hours() + 24 - (y_fire_temps() - 32), bg);
         }
         if let Some(temp) = h["t"].as_i64() {
-            c.text_center(f, Weight::SemiBold, 24.0, cx, Y_FIRE_TEMPS, &format!("{}°", temp), BLACK);
+            c.text_center(f, Weight::SemiBold, 24.0, cx, y_fire_temps(), &format!("{}°", temp), BLACK);
         }
         let n = h["n"].as_i64().unwrap_or(0).clamp(0, 100) as i32;
         c.frame(xa + 14, top, xb - xa - 28, bottom - top, 1, GRAY_LIGHT);
@@ -613,19 +748,19 @@ fn fireplace(c: &mut Canvas, f: &mut Fonts, s: &State) {
         } else {
             c.text_center(f, Weight::Regular, 15.0, cx, bottom - hh - 8, &pc, BLACK);
         }
-        icon_sky(c, cx as f32, Y_SKY as f32, h["c"].as_str().unwrap_or(""), bg);
+        icon_sky(c, cx as f32, y_sky() as f32, h["c"].as_str().unwrap_or(""), bg);
         if let Some(hour) = h["h"].as_i64() {
-            c.text_center(f, Weight::Regular, 18.0, cx, Y_HOURS, &t.hour(hour), GRAY_TEXT);
+            c.text_center(f, Weight::Regular, if is_portrait() { 15.0 } else { 18.0 }, cx, y_hours(), &t.hour(hour), GRAY_TEXT);
             if advised == Some(hour) {
-                c.frame(xa + 2, Y_FIRE_TEMPS - 34, xb - xa - 4, Y_HOURS + 26 - (Y_FIRE_TEMPS - 34), 4, BLACK);
+                c.frame(xa + 2, y_fire_temps() - 34, xb - xa - 4, y_hours() + 26 - (y_fire_temps() - 34), 4, BLACK);
             }
         }
     }
     if hours.is_empty() {
-        c.text_center(f, Weight::Regular, 20.0, W / 2, 380, t.forecast_waiting, GRAY_TEXT);
+        c.text_center(f, Weight::Regular, 20.0, width() / 2, 380, t.forecast_waiting, GRAY_TEXT);
     }
     back_button(c, f, s);
-    sub_footer(c, f, s, 750);
+    sub_footer(c, f, s, height() - 8);
 }
 
 /// Full-screen alert (set by HA): the patio door is open while a room heats. Goes away when it is closed.
@@ -642,21 +777,18 @@ fn alert(c: &mut Canvas, f: &mut Fonts, s: &State) {
         .collect();
     let heating = if rooms.is_empty() { t.heating_on.to_string() } else { fill(t.heating_on_in, &[("rooms", &rooms.join(t.and))]) };
     // Stylized door
-    c.frame(452, 120, 120, 200, 6, WHITE);
-    c.disc(545.0, 222.0, 8.0, WHITE);
-    c.text_center(f, Weight::SemiBold, 56.0, W / 2, 420, t.patio_open, WHITE);
-    c.text_center(
-        f,
-        Weight::Regular,
-        28.0,
-        W / 2,
-        476,
-        &fill(t.alert_detail, &[("heating", &heating), ("m", &minutes.to_string())]),
-        GRAY_LIGHT,
-    );
-    c.text_center(f, Weight::Regular, 24.0, W / 2, 560, t.alert_close, WHITE);
+    c.frame(width() / 2 - 60, 120, 120, 200, 6, WHITE);
+    c.disc((width() / 2 + 33) as f32, 222.0, 8.0, WHITE);
+    c.text_center(f, Weight::SemiBold, 56.0, width() / 2, 420, t.patio_open, WHITE);
+    // With several rooms the line can be too long, above all in portrait: smaller first, then shortened
+    let detail = fill(t.alert_detail, &[("heating", &heating), ("m", &minutes.to_string())]);
+    let room = right() - MARGIN;
+    let size = [28.0, 24.0, 20.0].into_iter().find(|z| f.width(Weight::Regular, *z, &detail) <= room).unwrap_or(20.0);
+    let detail = f.fit(Weight::Regular, size, &detail, room);
+    c.text_center(f, Weight::Regular, size, width() / 2, 476, &detail, GRAY_LIGHT);
+    c.text_center(f, Weight::Regular, 24.0, width() / 2, 560, t.alert_close, WHITE);
     let (time, _) = s.clock();
-    c.text_right(f, Weight::Light, 40.0, RIGHT, 70, &time, GRAY_LIGHT);
+    c.text_right(f, Weight::Light, 40.0, right(), 70, &time, GRAY_LIGHT);
 }
 
 fn confirm_buttons(c: &mut Canvas, f: &mut Fonts, cancel: &str, confirm: &str) {
@@ -685,34 +817,35 @@ fn set_point(c: &mut Canvas, f: &mut Fonts, s: &State, room: usize, value: f64) 
         GRAY_TEXT,
     );
     if let Some(temp) = s.room_temperature(room) {
-        c.text_right(f, Weight::Regular, 20.0, RIGHT, 54, &fill(t.it_is, &[("t", &s.degrees(temp))]), GRAY_TEXT);
+        c.text_right(f, Weight::Regular, 20.0, right(), 54, &fill(t.it_is, &[("t", &s.degrees(temp))]), GRAY_TEXT);
     }
     if s.heating(&r.climate) {
-        c.icon_heat(RIGHT - 24, 64, 22.0, BLACK);
+        c.icon_heat(right() - 24, 64, 22.0, BLACK);
     }
     // − and + on both sides of the new set point
-    for (x, plus) in [(MARGIN + 40, false), (RIGHT - 40 - W_PLUS_MINUS, true)] {
-        c.rect(x, Y_PLUS_MINUS, W_PLUS_MINUS, H_PLUS_MINUS, WHITE);
-        c.frame(x, Y_PLUS_MINUS, W_PLUS_MINUS, H_PLUS_MINUS, 2, BLACK);
-        let (cx, cy) = ((x + W_PLUS_MINUS / 2) as f32, (Y_PLUS_MINUS + H_PLUS_MINUS / 2) as f32);
+    let (minus, plus_button) = plus_minus_rects();
+    for ((x, y, w, h), plus) in [(minus, false), (plus_button, true)] {
+        c.rect(x, y, w, h, WHITE);
+        c.frame(x, y, w, h, 2, BLACK);
+        let (cx, cy) = ((x + w / 2) as f32, (y + h / 2) as f32);
         c.line(cx - 30.0, cy, cx + 30.0, cy, 6.0, BLACK);
         if plus {
             c.line(cx, cy - 30.0, cx, cy + 30.0, 6.0, BLACK);
         }
     }
-    c.text_center(f, Weight::Light, 104.0, W / 2, Y_PLUS_MINUS + 116, &format!("{}°", s.set_point(value)), BLACK);
+    c.text_center(f, Weight::Light, 104.0, width() / 2, y_plus_minus() + 116, &format!("{}°", s.set_point(value)), BLACK);
     let changed = current.map(|v| (v - value).abs() >= 0.05).unwrap_or(true);
     c.text_center(
         f,
         Weight::Regular,
         18.0,
-        W / 2,
-        Y_PLUS_MINUS + H_PLUS_MINUS + 40,
+        width() / 2,
+        y_plus_minus() + H_PLUS_MINUS + 40,
         if changed { t.new_set_point } else { t.current_set_point },
         GRAY_TEXT,
     );
     confirm_buttons(c, f, t.cancel, t.ok);
-    sub_footer(c, f, s, 742);
+    sub_footer(c, f, s, height() - 16);
 }
 
 /// "Leaving?" screen: what away mode does, then Cancel / Leave.
@@ -723,11 +856,134 @@ fn leaving(c: &mut Canvas, f: &mut Fonts, s: &State) {
     c.text(f, Weight::SemiBold, 28.0, MARGIN, 54, t.leaving_question, BLACK);
     c.text(f, Weight::Regular, 16.0, MARGIN, 80, &a.summary, GRAY_TEXT);
     for (i, (title, text)) in a.details.iter().enumerate().take(6) {
-        let y = 170 + 72 * i as i32;
+        let y = if is_portrait() { 190 + 96 * i as i32 } else { 170 + 72 * i as i32 };
         c.text(f, Weight::SemiBold, 20.0, MARGIN, y, title, BLACK);
-        c.text(f, Weight::Regular, 20.0, MARGIN + 170, y, text, BLACK);
-        c.rect(MARGIN, y + 24, RIGHT - MARGIN, 1, GRAY);
+        if is_portrait() {
+            // The text does not fit beside the title: it goes under it
+            let text = f.fit(Weight::Regular, 20.0, text, right() - MARGIN);
+            c.text(f, Weight::Regular, 20.0, MARGIN, y + 30, &text, BLACK);
+            c.rect(MARGIN, y + 48, right() - MARGIN, 1, GRAY);
+        } else {
+            c.text(f, Weight::Regular, 20.0, MARGIN + 170, y, text, BLACK);
+            c.rect(MARGIN, y + 24, right() - MARGIN, 1, GRAY);
+        }
     }
     confirm_buttons(c, f, t.cancel, t.leave);
-    sub_footer(c, f, s, 742);
+    sub_footer(c, f, s, height() - 16);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inside_canvas(r: Rect) -> bool {
+        r.0 >= 0 && r.1 >= 0 && r.0 + r.2 <= width() && r.1 + r.3 <= height()
+    }
+
+    fn overlap(a: Rect, b: Rect) -> bool {
+        a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+    }
+
+    #[test]
+    fn every_touch_target_is_on_the_canvas_in_both_orientations() {
+        for portrait in [false, true] {
+            set_portrait(portrait);
+            assert_eq!((width(), height()), if portrait { (758, 1024) } else { (1024, 758) });
+            let mut rects: Vec<Rect> = (0..8).map(room_rect).chain((0..7).map(action_rect)).collect();
+            rects.extend([
+                back_rect(),
+                cta_rect(),
+                fire_button_rect(),
+                confirm_rects().0,
+                confirm_rects().1,
+                plus_minus_rects().0,
+                plus_minus_rects().1,
+            ]);
+            for i in 0..2 {
+                rects.extend((0..3).map(|b| window_button_rect(i, b)));
+            }
+            assert!(rects.iter().all(|r| inside_canvas(*r)), "portrait: {portrait}");
+        }
+    }
+
+    #[test]
+    fn tiles_and_buttons_do_not_overlap_in_portrait() {
+        set_portrait(true);
+        let tiles: Vec<Rect> = (0..8).map(room_rect).chain((0..7).map(action_rect)).collect();
+        for (i, a) in tiles.iter().enumerate() {
+            assert!(tiles.iter().skip(i + 1).all(|b| !overlap(*a, *b)), "tile {i}");
+        }
+        // Rooms end above the actions label, the buttons of the two window rows are apart
+        assert!(room_rect(7).1 + H_ROOM < y_actions() - 10);
+        assert!(window_button_rect(0, 0).1 + H_WINDOW_ROW < window_button_rect(1, 0).1);
+        assert!(window_button_rect(1, 2).1 + H_WINDOW_ROW < back_rect().1);
+        let (m, p) = plus_minus_rects();
+        assert!(m.0 + m.2 < p.0);
+    }
+
+    /// These texts are drawn without being shortened: a translation that is too long runs out of its tile.
+    #[test]
+    fn texts_fit_in_their_tiles_in_every_language() {
+        use kindle_ui::i18n::Lang;
+        let mut f = Fonts::load();
+        let mut too_long = vec![];
+        for lang in [Lang::En, Lang::Fr, Lang::Lt] {
+            let t = crate::texts::texts(lang);
+            for portrait in [false, true] {
+                set_portrait(portrait);
+                let mut check = |weight, size, room: i32, text: &str| {
+                    let w = f.width(weight, size, text);
+                    if w > room {
+                        too_long.push(format!("{lang:?} portrait={portrait}: {text:?} {w} > {room}"));
+                    }
+                };
+                let action = w_tile() - 58 - 6;
+                for title in [t.bright, t.dim, t.coffee, t.door, t.away, t.leaving, &format!("{}  ›", t.fireplace)] {
+                    check(Weight::SemiBold, 20.0, action, title);
+                }
+                let minutes = |s| fill(s, &[("m", "15")]);
+                for detail in [
+                    t.tap_off,
+                    t.bright_detail,
+                    t.dim_detail,
+                    &minutes(t.coffee_heating),
+                    &minutes(t.coffee_ready),
+                    t.coffee_on,
+                    t.tap_on,
+                    t.windows_and_blinds,
+                    t.fire_lit,
+                    t.hourly_weather,
+                    &minutes(t.door_open_left),
+                    &minutes(t.door_tap_open),
+                    t.unlocked,
+                    t.locking,
+                    t.unlocking,
+                    t.jammed,
+                    t.lock_unreachable,
+                    t.tap_back,
+                    t.tap_away,
+                ] {
+                    check(Weight::Regular, 14.0, action, detail);
+                }
+                let set = fill(t.set_to, &[("v", "21.5")]);
+                let back = fill(t.back_to, &[("t", "18"), ("m", "45")]);
+                let outside = format!("{} · {}", fill(t.feels, &[("t", "−12°")]), fill(t.tonight_lower, &[("t", "−15°")]));
+                for bottom in [format!("{set}{}", t.air_out), format!("{set}{}", t.air_so_so), format!("{set}{back}"), outside] {
+                    check(Weight::Regular, 14.0, w_tile() - 16 - 6, &bottom);
+                }
+                for cta in [t.i_lit_a_fire, t.bin_out, t.see] {
+                    check(Weight::SemiBold, 18.0, W_CTA - 20 - 6, cta);
+                }
+                for button in [t.fire_lit_button, &fill(t.lit_at, &[("time", &t.time(20, 30))])] {
+                    check(Weight::SemiBold, 20.0, W_FIRE_BUTTON - 56 - 6, button);
+                }
+                check(Weight::Regular, 14.0, W_FIRE_BUTTON - 56 - 6, t.tap_cancel);
+                check(Weight::SemiBold, 56.0, width() - 2 * MARGIN, t.patio_open);
+                check(Weight::Regular, 24.0, width() - 2 * MARGIN, t.alert_close);
+                check(Weight::Regular, if portrait { 15.0 } else { 18.0 }, (right() - MARGIN) / 12, &t.hour(23));
+            }
+        }
+        set_portrait(false);
+        assert!(too_long.is_empty(), "{}", too_long.join("\n"));
+    }
 }

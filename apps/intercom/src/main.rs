@@ -27,7 +27,7 @@ use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 use texts::Texts;
 
-const BUILD: u32 = 2;
+const BUILD: u32 = 3;
 const MAX_S: u32 = 30;
 const DEFAULT_DIR: &str = "/mnt/us/kindle-ha/apps/intercom";
 const DEFAULT_SPEAKERS: &str = "media_player.living_room|Living room|Speaker";
@@ -464,5 +464,40 @@ mod tests {
         assert_eq!(read_state(d, 1), (0, 8), "choice out of range falls back to 0");
         std::fs::remove_file(dir.join("state")).unwrap();
         std::fs::remove_dir(&dir).unwrap();
+    }
+
+    /// These texts are drawn without being shortened: a translation that is too long runs out of its place.
+    #[test]
+    fn texts_fit_in_their_places_in_every_language() {
+        use kindle_ui::i18n::Lang;
+        let s = Screen::new(Model::Touch, false);
+        let mut f = Fonts::load();
+        let width = s.w as i32 - 2 * w::margin(&s);
+        let mut too_long = vec![];
+        for lang in [Lang::En, Lang::Fr, Lang::Lt] {
+            let t = texts::texts(lang);
+            let mut check = |weight, size, room: i32, texts: &[&str]| {
+                for text in texts {
+                    let text = fill(text, &[("speaker", "Living room"), ("s", "30"), ("max", "30"), ("build", "99")]);
+                    let w = f.width(weight, s.uf(size), &text);
+                    if w > room {
+                        too_long.push(format!("{lang:?}: {text:?} {w} > {room}"));
+                    }
+                }
+            };
+            // Header, then the band: quiet, title, detail
+            check(Weight::Regular, 16.0, width, &[t.subtitle, t.which_speaker, t.volume]);
+            check(Weight::Regular, 18.0, width - 20 - 6, &[t.idle, t.empty, t.cancelled]);
+            check(Weight::SemiBold, 20.0, width - s.u(66) - 6, &[t.listening, t.sending, t.played, t.not_sent]);
+            let details = [t.listening_detail, t.sending_detail, t.played_detail, t.err_ha, t.err_network, t.err_write, t.err_not_fetched];
+            check(Weight::Regular, 16.0, width - s.u(66) - 6, &details);
+            check(Weight::SemiBold, 20.0, width - s.u(72) - 6, &[t.replay]);
+            check(Weight::Regular, 14.0, width - s.u(72) - 6, &[t.replay_detail]);
+            // The big button, then the footer
+            check(Weight::SemiBold, 26.0, width - 12, &[t.release_to_send, t.sending_button, t.hold_to_talk]);
+            check(Weight::Regular, 15.0, width - 12, &[t.slide_to_cancel, t.on_speaker, t.hold_detail]);
+            check(Weight::Regular, 14.0, width, &[t.footer]);
+        }
+        assert!(too_long.is_empty(), "{}", too_long.join("\n"));
     }
 }

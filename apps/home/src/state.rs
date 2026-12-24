@@ -208,7 +208,7 @@ impl State {
         if day == (epoch() + d).div_euclid(86_400) {
             self.time_of(t)
         } else {
-            format!("{} {}", self.t.days[day.rem_euclid(7) as usize].to_lowercase(), self.time_of(t))
+            format!("{} {}", self.t.since_days[day.rem_euclid(7) as usize], self.time_of(t))
         }
     }
 
@@ -217,11 +217,7 @@ impl State {
         let t = epoch() + self.offset();
         let (days, s) = (t.div_euclid(86_400), t.rem_euclid(86_400));
         let (_, month, day) = civil(days);
-        let weekday = self.t.days[days.rem_euclid(7) as usize];
-        let date = match self.t.lang {
-            kindle_ui::i18n::Lang::Fr => format!("{} {} {}", weekday, day, self.t.months[month as usize - 1]),
-            kindle_ui::i18n::Lang::En => format!("{} {} {}", weekday, self.t.months[month as usize - 1], day),
-        };
+        let date = self.t.date(days.rem_euclid(7) as usize, day, month);
         (format!("{}:{:02}", s / 3600, (s % 3600) / 60), date)
     }
 
@@ -414,6 +410,20 @@ mod tests {
     }
 
     #[test]
+    fn dates_follow_the_language() {
+        let date = |lang| crate::texts::texts(lang).date(3, 13, 12);
+        assert_eq!(date(Lang::En), "Sunday December 13");
+        assert_eq!(date(Lang::Fr), "Dimanche 13 décembre");
+        assert_eq!(date(Lang::Lt), "Sekmadienis, gruodžio 13 d.");
+        let mut s = state();
+        s.t = crate::texts::texts(Lang::Lt);
+        s.values.insert("input_boolean.away_mode".into(), "on".into());
+        // Sunday 13 December 2026, 9:05 UTC
+        s.changes.insert("input_boolean.away_mode".into(), 1_797_152_700.0);
+        assert_eq!(s.suggestion().unwrap().title, "Išvykimo režimas nuo sekmadienio 9:05");
+    }
+
+    #[test]
     fn numbers_follow_the_language() {
         let mut s = state();
         assert_eq!(s.degrees(21.54), "21.5°");
@@ -422,5 +432,8 @@ mod tests {
         assert_eq!(s.degrees(21.54), "21,5°");
         assert_eq!(s.set_point(21.5), "21,5");
         assert_eq!(s.change(-1.5), "−1,5°");
+        s.t = crate::texts::texts(Lang::Lt);
+        assert_eq!(s.degrees(21.54), "21,5°");
+        assert_eq!(s.t.hour(17), "17:00");
     }
 }

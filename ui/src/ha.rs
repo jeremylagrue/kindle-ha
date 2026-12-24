@@ -42,8 +42,9 @@ pub struct Ha {
 
 impl Ha {
     fn send(&self, mut msg: Value) -> io::Result<()> {
-        msg["id"] = json!(self.id.fetch_add(1, Ordering::SeqCst));
         let mut guard = self.stream.lock().unwrap();
+        // Taken under the lock: HA refuses ids that do not increase
+        msg["id"] = json!(self.id.fetch_add(1, Ordering::SeqCst));
         match guard.as_mut() {
             Some(f) => write_frame(f, msg.to_string().as_bytes()),
             None => Err(io::Error::new(io::ErrorKind::NotConnected, "HA disconnected")),
@@ -166,6 +167,9 @@ fn session(token: &str, entities: &[&str], tx: &Sender<Message>, ha: &Ha, last: 
             Ok(v) => v,
             Err(_) => continue,
         };
+        if m["type"] == "result" && m["success"] == false {
+            eprintln!("ui: HA command {} failed: {}", m["id"], m["error"]["message"]);
+        }
         if m["type"] != "event" {
             continue;
         }
@@ -223,4 +227,37 @@ pub fn connect(app_dir: &str, token: String, entities: Vec<String>, tx: Sender<M
         }
     });
     ha
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn ids_increase_when_threads_send_together() {
+        const THREADS: usize = 8;
+        const EACH: usize = 200;
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let stream = TcpStream::connect(server.local_addr().unwrap()).unwrap();
+        let mut f = server.accept().unwrap().0;
+        f.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let ha = Ha { stream: Arc::new(Mutex::new(Some(stream))), id: Arc::new(AtomicU64::new(1)) };
+        for _ in 0..THREADS {
+            let ha = ha.clone();
+            std::thread::spawn(move || (0..EACH).for_each(|_| ha.send(json!({"type": "ping"})).unwrap()));
+        }
+        let ids: Vec<u64> = (0..THREADS * EACH)
+            .map(|_| {
+                // Short masked frame: 2 bytes, the mask, the text
+                let mut head = [0u8; 6];
+                f.read_exact(&mut head).unwrap();
+                let mut text = vec![0u8; (head[1] & 0x7f) as usize];
+                f.read_exact(&mut text).unwrap();
+                text.iter_mut().enumerate().for_each(|(i, o)| *o ^= head[2 + i % 4]);
+                serde_json::from_slice::<Value>(&text).unwrap()["id"].as_u64().unwrap()
+            })
+            .collect();
+        assert!(ids.windows(2).all(|w| w[0] < w[1]));
+    }
 }

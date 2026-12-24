@@ -102,9 +102,43 @@ const FR: Texts = Texts {
     err_not_fetched: "l'enceinte n'est pas venue chercher le message",
 };
 
+// Speaker names cannot be declined: they always stand alone, after a colon or a dot.
+const LT: Texts = Texts {
+    title: "Interkomas",
+    subtitle: "Jūsų balsas namų kolonėlėje",
+    idle: "Pasirinkite kolonėlę ir laikykite mygtuką",
+    listening: "Klausau…",
+    listening_detail: "0:{s} iš 0:{max} · atleiskite, kad išsiųstumėte",
+    sending: "Siunčiama: {speaker}…",
+    sending_detail: "kelios sekundės",
+    played: "Atkurta: {speaker}",
+    played_detail: "{s} s žinutė · muzika grįš pati",
+    empty: "Nieko negirdėti: kalbėkite arčiau ir ilgiau",
+    cancelled: "Žinutė atšaukta",
+    not_sent: "Neišsiųsta",
+    which_speaker: "Kuri kolonėlė?",
+    volume: "Žinutės garsumas",
+    out_of_ten: "iš 10",
+    replay: "Pakartoti paskutinę žinutę",
+    replay_detail: "{s} s · {speaker}",
+    release_to_send: "Atleiskite, kad išsiųstumėte",
+    slide_to_cancel: "nubraukite nuo mygtuko, kad atšauktumėte",
+    sending_button: "Siunčiama…",
+    on_speaker: "kolonėlė: {speaker}",
+    hold_to_talk: "Laikykite ir kalbėkite",
+    hold_detail: "arba laikykite įjungimo mygtuką · {speaker}",
+    footer: "versija {build} · iki {max} s · Pradžia: meniu",
+    ha_disconnected: "HA atsijungė",
+    err_ha: "Home Assistant neatsako",
+    err_network: "nėra tinklo adreso",
+    err_write: "nepavyko įrašyti žinutės",
+    err_not_fetched: "kolonėlė nepasiėmė žinutės",
+};
+
 pub fn texts(lang: Lang) -> &'static Texts {
     match lang {
         Lang::En => &EN,
         Lang::Fr => &FR,
+        Lang::Lt => &LT,
     }
 }

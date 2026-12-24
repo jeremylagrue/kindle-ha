@@ -1,5 +1,6 @@
 {
   "title": "Home",
+  "orientation": "landscape",
   "utc_offset_sensor": "sensor.utc_offset",
   "weather": "weather.forecast_home",
   "rooms": [

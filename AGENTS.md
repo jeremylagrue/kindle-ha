@@ -14,16 +14,16 @@ ui/                    crate kindle-ui, shared by every app
   src/display.rs       e-ink output through FBInk: changed area only, waveform choice, flashes, idle() pass, downscale
   src/input.rs         touchscreen (evdev, grabbed) and buttons (Home key, Kindle Touch power button)
   src/ha.rs            Home Assistant WebSocket client: auth, subscribe_entities, call_service, ping, reconnect
-  src/i18n.rs          on-screen language (en, fr) and {placeholder} filling
+  src/i18n.rs          on-screen language (en, fr, lt) and {placeholder} filling
   fonts/               IBM Plex Sans (OFL)
-apps/home/             wall panel, Paperwhite 2 landscape (also runs downscaled on a Kindle Touch)
+apps/home/             wall panel, Paperwhite 2 landscape or portrait (`orientation`; also downscaled on a Kindle Touch)
   home.example.json    what the panel shows: rooms, scenes, lock… (config.rs documents every field)
 apps/music/            music remote (Kindle Touch): Music Assistant albums here or on speakers, offline albums
   device/              before.sh / after.sh / mixer.sh, run around the app on the Kindle
 apps/intercom/         hold to talk on the Kindle Touch, the message plays on a speaker
 apps/launcher/         Kindle Touch home screen: one tile per app
 apps/messages/         prototype (mockup only): audio messages between two Kindles
-kindle/paperwhite/     device scripts of the Paperwhite (boot hook, sleep loop, app runner)
+kindle/paperwhite/     device scripts of the Paperwhite (boot hook, sleep loop, app runner, library start/stop scripts)
 kindle/touch/          device scripts of the Kindle Touch (launcher loop, start, stop, autostart)
 tools/                 install-paperwhite.sh (USB), install-touch.sh (SSH), preview.sh, static/ (FBInk, squeezelite,
                        amixer/arecord, play-opus builds)
@@ -50,12 +50,12 @@ docker run --rm -v "$PWD":/src -w /src rust:1-alpine sh -c 'apk add -q musl-dev 
 ## 3. Conventions
 
 - **Everything in English** in code, comments and docs. On-screen texts live only in each app's `texts.rs`, one table
-  per language (`Lang::En`, `Lang::Fr`). The language comes from a `lang` file (app folder, else
+  per language (`Lang::En`, `Lang::Fr`, `Lang::Lt`). The language comes from a `lang` file (app folder, else
   `/mnt/us/kindle-ha/lang`) or `LANG_UI`. Add a language in `ui/src/i18n.rs`, then in every `texts.rs`.
 - **Nothing house-specific in code.** Entity IDs and labels of a home go in settings files on the device
   (`home.json`, `outputs`, `speakers`, `albums/list`…), never in `.rs` files. Examples in the repo are fictional.
 - **Sizes**: design at Paperwhite 2 size (212 dpi) and pass every size through `screen.u()` / `uf()`, so a button
-  stays about 1 cm on every device. `apps/home` is the exception: fixed 1024 × 758 layout, downscaled by `display`.
+  stays about 1 cm on every device. `apps/home` is the exception: fixed 1024 × 758 layout (758 × 1024 in portrait), downscaled by `display`.
 - **Settings**: `kindle_ui::screen::setting(ENV_VAR, dir, file)` reads an env var or a file; `app_dir(default)` gives
   the app folder (`APP_DIR`, set by the launchers).
 - **Show the human a mockup before building for the device.** Every app has a `MOCKUP=/path.png` mode (or
@@ -84,7 +84,8 @@ docker run --rm -v "$PWD":/src -w /src rust:1-alpine sh -c 'apk add -q musl-dev 
 - **Paperwhite** (`kindle/paperwhite/`): `/mnt/us/emergency.sh` (jailbreak boot hook) starts `hadash.sh` (sleep and
   wake events) and `app.sh` (pauses the Kindle UI, runs `home` with `APP_DIR=/mnt/us/hadash`). Power button: the app
   writes `/tmp/kindle-ha-sleep` and exits, `app.sh` gives the Kindle its real sleep, waking up restarts the app.
-  3 s press: `/tmp/kindle-ha-pause`, the app stays off until reboot. `restart` in the app folder: restart the binary.
+  3 s press: `/tmp/kindle-ha-pause`, the app stays off until reboot or until `app.sh` is started again (the library item
+  `documents/hadash-start.sh`); `app.sh` removes the flag. `restart` in the app folder: restart the binary.
 - **Kindle Touch** (`kindle/touch/`, setup in `docs/kindle-touch-setup.md`): at boot, `kindle-ha-autostart.conf`
   cancels the Kindle UI and runs `start.sh` (waits for Wi-Fi), which runs `launcher.sh`: it lightens the Kindle, runs
   the app named in `startup-app`, then the home screen (`launcher`), then the app tapped there, and so on. Home in an
@@ -105,7 +106,13 @@ docker run --rm -v "$PWD":/src -w /src rust:1-alpine sh -c 'apk add -q musl-dev 
 - **The Kindle UI draws over you** unless you `stop framework` and `stop lab126_gui`; restart both when you leave
   (restart `x` first on the Touch if you stopped it).
 - **`preventScreenSaver 1`** is needed while an app runs, and disables the power button's sleep: handle the button.
-- **Restarting the UI fires `outOfScreenSaver`**, which would relaunch the app: hence the pause flag files.
+- **Restarting the UI fires `outOfScreenSaver`**, which would relaunch the app: hence the pause flag files. The flag
+  must not outlive the pause: `app.sh` clears it on every start, or the next sleep/wake never brings the app back.
+  The start script runs inside the Kindle UI that `app.sh` stops, so it starts both detached (`setsid`).
+  Bring the UI back as `app.sh` does: `start lab126_gui` first, then `start framework` (only the framework = blank screen).
+  `stop`/`start` live in `/sbin`, not on the SSH PATH: `app.sh` and `hadash-stop.sh` add it themselves, otherwise an app
+  started over SSH leaves a blank screen when it exits. `outOfScreenSaver` arrives up to a minute after the framework
+  starts, so a pause flag removed too early lets `hadash.sh` relaunch the dashboard over the UI.
 - **WebSocket handshake**: `Sec-WebSocket-Key` must be the base64 of exactly 16 bytes, or HA answers 400.
 - **Use HA's IP address**: the Kindle does not resolve mDNS (`homeassistant.local`).
 - **Kindle Touch specifics** (`docs/kindle-touch.md`): BusyBox 1.17 (no `command -v`, `grep -E`, `head -c`, `date +%N`;
@@ -116,6 +123,9 @@ docker run --rm -v "$PWD":/src -w /src rust:1-alpine sh -c 'apk add -q musl-dev 
   and keeps the output busy (squeezelite then logs "Resource busy"); the microphone's voice is on one channel only,
   not always the same; headphones need one write to the codec's diagnostic node after each stream start.
 - **macOS** copies `._*` files onto the Kindle volume: `tools/install-paperwhite.sh` cleans them with `dot_clean`.
+- **Paperwhite 1 Wi-Fi power saving ignores ARP requests**: SSH from a computer fails ("Host is down") until the
+  Kindle has talked to it. On battery, retry several times or use USB; `/usr/sbin/iwconfig wlan0 power off` on the
+  Kindle turns the power saving off, which uses more battery.
 - **Charge-only micro-USB cables** exist. A Kindle dead for years: charge it a while, then hold power 40 s.
 
 ## 6. Bring-up for a new home

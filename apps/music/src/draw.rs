@@ -157,7 +157,9 @@ pub fn page(c: &mut Canvas, f: &mut Fonts, m: &Layout, app: &App) {
         c.text_center(f, Weight::SemiBold, s.uf(18.0), rx + rw / 2, ry + rh / 2 + s.u(7), t.back, if pressed { WHITE } else { BLACK });
     }
     if !app.connected && !offline {
-        w::notice(c, f, s, t.ha_disconnected);
+        // Left of the "Albums" button when there is one
+        let right = if app.albums.len() > 1 { m.back().0 - m.gap } else { m.right };
+        c.text_right(f, Weight::Regular, s.uf(16.0), right, s.u(54), t.ha_disconnected, BLACK);
     }
 
     // One band: what plays, otherwise a gray band
@@ -327,4 +329,50 @@ pub fn sleep(c: &mut Canvas, f: &mut Fonts, m: &Layout, app: &App) {
     let cx = c.w as i32 / 2;
     c.text_center(f, Weight::SemiBold, s.uf(30.0), cx, y + side + s.u(80), t.sleeping, BLACK);
     c.text_center(f, Weight::Regular, s.uf(18.0), cx, y + side + s.u(118), t.wake_hint, GRAY_TEXT);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kindle_ui::i18n::Lang;
+    use kindle_ui::screen::Model;
+
+    /// These texts are drawn without being shortened: a translation that is too long runs out of its place.
+    #[test]
+    fn texts_fit_in_their_places_in_every_language() {
+        let m = Layout::new(Screen::new(Model::Touch, false));
+        let s = &m.s;
+        let mut f = Fonts::load();
+        let width = m.right - m.margin;
+        let mut too_long = vec![];
+        for lang in [Lang::En, Lang::Fr, Lang::Lt] {
+            let t = crate::texts::texts(lang);
+            let mut check = |weight, size, room: i32, texts: &[&str]| {
+                for text in texts {
+                    let text = fill(text, &[("where", "Living room Speaker"), ("status", t.paused), ("build", "99")]);
+                    let w = f.width(weight, s.uf(size), &text);
+                    if w > room {
+                        too_long.push(format!("{lang:?}: {text:?} {w} > {room}"));
+                    }
+                }
+            };
+            // The subtitle of an album page stops at the "Albums" button
+            check(Weight::Regular, 16.0, m.back().0 - m.margin - 6, &[t.subtitle, t.subtitle_offline]);
+            // Between the title and that button
+            check(Weight::Regular, 16.0, m.back().0 - m.gap - m.margin - s.u(130), &[t.ha_disconnected]);
+            check(Weight::SemiBold, 28.0, s.u(130) - m.gap, &[t.title]);
+            check(Weight::Regular, 16.0, width, &[t.grid_subtitle]);
+            check(Weight::SemiBold, 18.0, m.back().2 - 12, &[t.back]);
+            let quiet = [t.local_playing, t.not_a_player, t.speaker_unavailable, t.tap_cover, t.no_albums];
+            check(Weight::Regular, 18.0, width - 20 - 6, &quiet);
+            check(Weight::Regular, 16.0, width - s.u(66) - 6, &[t.band_detail]);
+            check(Weight::SemiBold, 20.0, width - s.u(58) - 6, &[t.offline_tile]);
+            check(Weight::Regular, 14.0, width - s.u(58) - 6, &[t.offline_tile_detail]);
+            check(Weight::Regular, 14.0, width, &[t.max_headphones, t.volume, t.footer]);
+            check(Weight::Regular, 13.0, m.grid_side(), &[t.playing]);
+            check(Weight::SemiBold, 30.0, width, &[t.sleeping]);
+            check(Weight::Regular, 18.0, width, &[t.wake_hint]);
+        }
+        assert!(too_long.is_empty(), "{}", too_long.join("\n"));
+    }
 }

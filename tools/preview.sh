@@ -5,7 +5,7 @@
 #   HA_HOST=192.168.1.10:8123 HA_TOKEN=xxxx HOME_CONFIG_FILE=home.json tools/preview.sh home [VAR=value ...]
 #       the home panel with your real HA states, for 12 s (HOME_PREVIEW=windows|fireplace|leaving|setpoint:0,
 #       HOME_PREVIEW_PATIO=<minutes>, HOME_PREVIEW_AWAY=<hours>, HOME_PREVIEW_PEAK=<hours>: see apps/home/src/main.rs)
-# Useful variables: LANG_UI=fr|en, KINDLE_SCREEN=touch (downscale the home panel as on a Kindle Touch).
+# Useful variables: LANG_UI=fr|lt|en, KINDLE_SCREEN=touch (downscale the home panel as on a Kindle Touch).
 # Output: preview-<app>.png at the repository root (portrait, as sent to the panel).
 set -e
 R=$(cd "$(dirname "$0")/.." && pwd)
